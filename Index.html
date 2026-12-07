@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Calor - Unidad 5</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+}
+
+header {
+    text-align: center;
+    padding: 25px 12px;
+    background: #172a46;
+}
+
+header h1 {
+    color: #52d6ff;
+    font-size: 25px;
+}
+
+header p {
+    color: #bdcce0;
+}
+
+.container {
+    max-width: 950px;
+    margin: auto;
+    padding: 20px;
+}
+
+.panel {
+    background: #1b2b42;
+    border: 1px solid #304966;
+    border-radius: 15px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 5px 18px rgba(0,0,0,.2);
+}
+
+h2 {
+    color: #52d6ff;
+}
+
+/* FONDO NUEVO DE LA SIMULACIÓN */
+
+.simulation {
+    text-align: center;
+    background:
+        radial-gradient(
+            ellipse at 50% 65%,
+            #244d75 0%,
+            #142c49 45%,
+            #091525 100%
+        );
+    border: 2px solid #426487;
+    border-radius: 18px;
+    padding: 20px;
+    overflow: hidden;
+    position: relative;
+    box-shadow:
+        0 0 25px rgba(30,144,255,.18),
+        inset 0 0 35px rgba(0,0,0,.4);
+    transition: box-shadow .5s ease;
+}
+
+svg {
+    width: 100%;
+    max-width: 650px;
+    display: block;
+    margin: auto;
+}
+
+#needle {
+    transform-origin: 350px 112px;
+    transition: transform .35s ease;
+}
+
+.steam {
+    opacity: 0;
+    fill: none;
+    stroke: #e1f3ff;
+    stroke-width: 9;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 6px #ffffff);
+}
+
+.boiling .steam {
+    opacity: .9;
+    animation: steam 1.3s infinite ease-in-out;
+}
+
+@keyframes steam {
+    0% {
+        transform: translateY(15px);
+        opacity: .1;
+    }
+    50% {
+        opacity: .9;
+    }
+    100% {
+        transform: translateY(-20px);
+        opacity: 0;
+    }
+}
+
+.bubble {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.boiling .bubble {
+    opacity: 1;
+    animation: bubbles 1s infinite ease-in;
+}
+
+.boiling .b2 {
+    animation-delay: .3s;
+}
+
+.boiling .b3 {
+    animation-delay: .6s;
+}
+
+.boiling .b4 {
+    animation-delay: .8s;
+}
+
+@keyframes bubbles {
+    0% {
+        transform: translateY(5px) scale(.5);
+        opacity: 0;
+    }
+    30% {
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(-65px) scale(1.2);
+        opacity: 0;
+    }
+}
+
+/* BRILLO AL HERVIR */
+
+.boiling {
+    box-shadow:
+        0 0 35px rgba(255,100,20,.5),
+        inset 0 0 40px rgba(255,80,0,.15);
+}
+
+.boiling #waterColor {
+    filter: drop-shadow(0 0 10px #ff963d);
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.stat {
+    text-align: center;
+    background: #263c59;
+    padding: 15px;
+    border-radius: 10px;
+}
+
+.stat strong {
+    display: block;
+    color: #52d6ff;
+    font-size: 23px;
+    margin-top: 8px;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 15px 0;
+}
+
+button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #1689bd;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #28b8e8;
+}
+
+#pause {
+    background: #d18b30;
+}
+
+#reset {
+    background: #d65b55;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #52d6ff;
+    cursor: pointer;
+}
+
+.temperature-value {
+    color: #52d6ff;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.status {
+    display: inline-block;
+    background: #263c59;
+    border: 1px solid #52d6ff;
+    color: white;
+    padding: 10px 18px;
+    border-radius: 20px;
+    margin: 10px;
+}
+
+canvas {
+    width: 100%;
+    background: #101827;
+    border-radius: 10px;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #a8bad0;
+}
+
+@media(max-width:600px) {
+    .stats {
+        grid-template-columns: 1fr;
+    }
+
+    header h1 {
+        font-size: 20px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>SIMULADOR DE TRANSFERENCIA DE CALOR</h1>
+    <p>Unidad 5 - Solución numérica de ecuaciones en derivadas parciales</p>
+    <p>Método de diferencias finitas</p>
+</header>
+
+<main class="container">
+
+<section class="panel">
+
+    <h2>Simulación de calentamiento</h2>
+
+    <p>
+        Observa cómo aumenta o disminuye la temperatura
+        del agua dentro de una olla.
+    </p>
+
+    <div class="simulation" id="scene">
+
+    <svg viewBox="0 0 700 610">
+
+        <!-- MEDIDOR -->
+
+        <path d="M150 170 Q350 -75 550 170
+                 L505 190 Q350 20 195 190 Z"
+              fill="#ffffff"
+              stroke="#111111"
+              stroke-width="7"/>
+
+        <path d="M170 164 Q350 -45 530 164"
+              fill="none"
+              stroke="#ffcf00"
+              stroke-width="25"
+              stroke-dasharray="75 35"/>
+
+        <path d="M245 85 Q350 5 455 85"
+              fill="none"
+              stroke="#ff7800"
+              stroke-width="25"/>
+
+        <path d="M320 45 Q350 40 380 45"
+              fill="none"
+              stroke="#ff2525"
+              stroke-width="25"/>
+
+        <circle cx="350" cy="112" r="24"
+                fill="#111111"/>
+
+        <path id="needle"
+              d="M350 112 L350 35"
+              stroke="#111111"
+              stroke-width="9"
+              stroke-linecap="round"
+              transform="rotate(-100 350 112)"/>
+
+        <circle cx="350" cy="112" r="11"
+                fill="white"/>
+
+        <!-- VAPOR -->
+
+        <g id="steamGroup">
+
+            <path class="steam"
+                  d="M285 280 Q250 240 290 205"/>
+
+            <path class="steam"
+                  d="M350 260 Q390 220 350 175"/>
+
+            <path class="steam"
+                  d="M415 280 Q450 240 410 205"/>
+
+        </g>
+
+        <!-- OLLA -->
+
+        <g id="pot">
+
+            <!-- ASAS -->
+
+            <path d="M170 370 L90 370 L65 420
+                     L165 445"
+                  fill="none"
+                  stroke="#405166"
+                  stroke-width="25"
+                  stroke-linejoin="round"/>
+
+            <path d="M530 370 L610 370 L635 420
+                     L535 445"
+                  fill="none"
+                  stroke="#405166"
+                  stroke-width="25"
+                  stroke-linejoin="round"/>
+
+            <!-- CUERPO -->
+
+            <path d="M155 355 L545 355
+                     L545 485
+                     Q545 550 350 550
+                     Q155 550 155 485 Z"
+                  fill="#405166"
+                  stroke="#263648"
+                  stroke-width="9"/>
+
+            <path d="M155 475 Q350 530 545 475"
+                  fill="none"
+                  stroke="#293b4e"
+                  stroke-width="12"/>
+
+            <!-- AGUA -->
+
+            <defs>
+                <clipPath id="waterClip">
+                    <path d="M170 380 Q350 325 530 380
+                             L530 475 Q350 510 170 475 Z"/>
+                </clipPath>
+            </defs>
+
+            <path id="water"
+                  d="M170 380 Q350 325 530 380
+                     Q350 430 170 380"
+                  fill="#31aaf0"/>
+
+            <g clip-path="url(#waterClip)">
+
+                <rect id="waterColor"
+                      x="170" y="370"
+                      width="360" height="140"
+                      fill="#31aaf0"/>
+
+                <!-- BURBUJAS -->
+
+                <circle class="bubble b1"
+                        cx="260" cy="420" r="9"
+                        fill="#d8f4ff"/>
+
+                <circle class="bubble b2"
+                        cx="330" cy="450" r="13"
+                        fill="#d8f4ff"/>
+
+                <circle class="bubble b3"
+                        cx="410" cy="420" r="8"
+                        fill="#d8f4ff"/>
+
+                <circle class="bubble b4"
+                        cx="475" cy="455" r="10"
+                        fill="#d8f4ff"/>
+
+                <circle class="bubble b2"
+                        cx="370" cy="405" r="7"
+                        fill="#d8f4ff"/>
+
+            </g>
+
+            <!-- BORDE -->
+
+            <ellipse cx="350" cy="378"
+                     rx="195" ry="39"
+                     fill="none"
+                     stroke="#536477"
+                     stroke-width="13"/>
+
+            <ellipse cx="350" cy="378"
+                     rx="180" ry="28"
+                     fill="none"
+                     stroke="#263648"
+                     stroke-width="5"/>
+
+        </g>
+
+        <!-- ESTUFA -->
+
+        <path d="M170 550 L530 550
+                 L580 585 L120 585 Z"
+              fill="#737b86"/>
+
+        <rect x="120" y="585"
+              width="460" height="20"
+              rx="5"
+              fill="#aeb4bc"/>
+
+        <ellipse cx="350" cy="555"
+                 rx="130" ry="17"
+                 fill="#343b45"/>
+
+        <!-- FUEGO -->
+
+        <g id="fire" opacity="0.8">
+            <path d="M285 550 Q270 520 300 505
+                     Q300 535 320 540
+                     Q310 510 340 495
+                     Q345 530 365 540
+                     Q380 515 395 505
+                     Q400 535 420 550 Z"
+                  fill="#ff6a00"/>
+        </g>
+
+    </svg>
+
+    <div class="status" id="status">
+        Temperatura baja
+    </div>
+
+    </div>
+
+    <div class="stats">
+
+        <div class="stat">
+            Temperatura actual
+            <strong id="currentTemp">20 °C</strong>
+        </div>
+
+        <div class="stat">
+            Temperatura seleccionada
+            <strong id="targetTemp">20 °C</strong>
+        </div>
+
+        <div class="stat">
+            Tiempo
+            <strong id="time">0.0 s</strong>
+        </div>
+
+    </div>
+
+    <div class="controls">
+
+        <button id="start">▶ Iniciar</button>
+        <button id="pause">⏸ Pausar</button>
+        <button id="reset">↻ Reiniciar</button>
+
+    </div>
+
+</section>
+
+
+<section class="panel">
+
+    <h2>Control de temperatura</h2>
+
+    <p>
+        Sube o baja la temperatura para observar
+        el comportamiento del agua.
+    </p>
+
+    <div class="temperature-value"
+         id="sliderValue">20 °C</div>
+
+    <input type="range"
+           id="temperatureSlider"
+           min="20"
+           max="120"
+           value="20"
+           step="1">
+
+    <div style="display:flex;justify-content:space-between">
+        <span>20 °C</span>
+        <span>70 °C</span>
+        <span>120 °C</span>
+    </div>
+
+</section>
+
+
+<section class="panel">
+
+    <h2>Velocidad de simulación</h2>
+
+    <p>
+        Controla qué tan rápido avanzan los cálculos.
+    </p>
+
+    <strong id="speedValue"
+            class="temperature-value">5</strong>
+
+    <input type="range"
+           id="speedSlider"
+           min="1"
+           max="30"
+           value="5">
+
+    <div style="display:flex;justify-content:space-between">
+        <span>Lenta (1)</span>
+        <span>Media (15)</span>
+        <span>Rápida (30)</span>
+    </div>
+
+</section>
+
+
+<section class="panel">
+
+    <h2>Gráfica de temperatura</h2>
+
+    <canvas id="chart"
+            width="650"
+            height="280"></canvas>
+
+    <p>
+        Representación de la temperatura promedio
+        del agua a través del tiempo.
+    </p>
+
+</section>
+
+
+<section class="panel">
+
+    <h2>Fundamento matemático</h2>
+
+    <p>
+        Se utiliza la ecuación del calor en dos dimensiones:
+    </p>
+
+    <p>
+        ∂T/∂t = α (∂²T/∂x² + ∂²T/∂y²)
+    </p>
+
+    <p>
+        Método de diferencias finitas:
+    </p>
+
+    <p>
+        T nueva = T actual + r (T derecha + T izquierda
+        + T arriba + T abajo - 4T actual)
+    </p>
+
+    <p>
+        Donde r = α · Δt / (Δx)².
+    </p>
+
+    <p>
+        La simulación utiliza una cuadrícula numérica
+        para representar la distribución de temperatura
+        del líquido.
+    </p>
+
+</section>
+
+</main>
+
+<footer>
+    Proyecto académico - Unidad 5
+    <br>
+    Solución numérica de ecuaciones en derivadas parciales
+</footer>
+
+
+<script>
+
+// =================================
+// CONFIGURACIÓN
+// =================================
+
+const N = 21;
+const ALPHA = 0.12;
+const DX = 1;
+const DT = 0.2;
+const R = ALPHA * DT / (DX * DX);
+
+let grid = [];
+let nextGrid = [];
+
+let currentTemperature = 20;
+let targetTemperature = 20;
+let elapsed = 0;
+let running = false;
+let animation = null;
+let history = [];
+
+const slider =
+document.getElementById("temperatureSlider");
+
+const speedSlider =
+document.getElementById("speedSlider");
+
+const scene =
+document.getElementById("scene");
+
+const needle =
+document.getElementById("needle");
+
+
+// =================================
+// INICIALIZAR
+// =================================
+
+function initialize() {
+
+    grid = [];
+    nextGrid = [];
+
+    for (let i = 0; i < N; i++) {
+
+        grid[i] = [];
+        nextGrid[i] = [];
+
+        for (let j = 0; j < N; j++) {
+
+            grid[i][j] = 20;
+            nextGrid[i][j] = 20;
+
+        }
+    }
+
+    currentTemperature = 20;
+    targetTemperature = 20;
+    elapsed = 0;
+    history = [20];
+
+    slider.value = 20;
+
+    document.getElementById("sliderValue").textContent = "20 °C";
+
+    updateDisplay();
+    drawChart();
+}
+
+
+// =================================
+// CÁLCULO NUMÉRICO
+// =================================
+
+function calculate() {
+
+    let average = 0;
+
+    for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+            average += grid[i][j];
+        }
+    }
+
+    average /= N * N;
+
+    // Potencia de la estufa: proporcional a lo que falta para llegar a la temperatura elegida
+    const power = Math.max(
+        0,
+        Math.min(1, (targetTemperature - average) / 20)
+    );
+
+    // Pérdida de calor al ambiente (20 °C). Si se baja el slider, el agua se enfría más rápido.
+    const loss = average > targetTemperature + 0.5 ? 0.004 : 0.0002;
+
+    // Celdas interiores: ecuación del calor + fuente (estufa) + pérdida ambiental
+    for (let i = 1; i < N - 1; i++) {
+
+        for (let j = 1; j < N - 1; j++) {
+
+            const current = grid[i][j];
+
+            const right = grid[i][j + 1];
+            const left = grid[i][j - 1];
+            const top = grid[i - 1][j];
+            const bottom = grid[i + 1][j];
+
+            const diffusion = R * (
+                right + left + top + bottom - 4 * current
+            );
+
+            const source = i >= N - 4
+                ? power * 0.75
+                : 0;
+
+            nextGrid[i][j] =
+                current + diffusion + source + loss * (20 - current);
+
+        }
+    }
+
+    // Paredes aisladas (condición de frontera de Neumann):
+    // cada celda del borde copia a su vecina interior, así el calor no se escapa por las paredes.
+    for (let k = 0; k < N; k++) {
+        nextGrid[k][0] = nextGrid[k][1];
+        nextGrid[k][N - 1] = nextGrid[k][N - 2];
+    }
+    for (let k = 0; k < N; k++) {
+        nextGrid[0][k] = nextGrid[1][k];
+        nextGrid[N - 1][k] = nextGrid[N - 2][k];
+    }
+
+    const temp = grid;
+    grid = nextGrid;
+    nextGrid = temp;
+
+    let total = 0;
+
+    for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+            total += grid[i][j];
+        }
+    }
+
+    currentTemperature = total / (N * N);
+
+    elapsed += DT;
+
+}
+
+
+// =================================
+// ACTUALIZAR VISUALIZACIÓN
+// =================================
+
+function updateDisplay() {
+
+    const temp = currentTemperature;
+
+    document.getElementById("currentTemp")
+        .textContent = temp.toFixed(1) + " °C";
+
+    document.getElementById("targetTemp")
+        .textContent = targetTemperature + " °C";
+
+    document.getElementById("time")
+        .textContent = elapsed.toFixed(1) + " s";
+
+    const angle = -100 + ((temp - 20) / 100) * 200;
+
+    needle.setAttribute(
+        "transform",
+        `rotate(${angle} 350 112)`
+    );
+
+    let waterColor;
+
+    if (temp < 40) {
+        waterColor = "#31aaf0";
+    } else if (temp < 70) {
+        waterColor = "#25b8d8";
+    } else if (temp < 95) {
+        waterColor = "#40b9a0";
+    } else {
+        waterColor = "#ef8c39";
+    }
+
+    document.getElementById("waterColor")
+        .setAttribute("fill", waterColor);
+
+    const status = document.getElementById("status");
+
+    scene.classList.toggle("boiling", temp >= 95 && running);
+
+    if (!running) {
+        status.textContent = "Simulación pausada";
+    } else if (temp < 40) {
+        status.textContent = "Temperatura baja";
+    } else if (temp < 70) {
+        status.textContent = "Agua calentándose";
+    } else if (temp < 95) {
+        status.textContent = "Agua muy caliente";
+    } else {
+        status.textContent = "¡Agua hirviendo!";
+    }
+
+    document.getElementById("fire")
+        .setAttribute("opacity", running ? "0.9" : "0.15");
+
+}
+
+
+// =================================
+// GRÁFICA
+// =================================
+
+function drawChart() {
+
+    const canvas = document.getElementById("chart");
+    const c = canvas.getContext("2d");
+
+    const w = canvas.width;
+    const h = canvas.height;
+
+    c.clearRect(0, 0, w, h);
+
+    c.strokeStyle = "#a8bad0";
+    c.lineWidth = 2;
+
+    c.beginPath();
+    c.moveTo(45, 15);
+    c.lineTo(45, h - 35);
+    c.lineTo(w - 15, h - 35);
+    c.stroke();
+
+    c.fillStyle = "white";
+    c.font = "13px Arial";
+
+    c.fillText("Temperatura °C", 10, 13);
+    c.fillText("Tiempo (s)", w - 90, h - 10);
+
+    c.strokeStyle = "#52d6ff";
+    c.lineWidth = 3;
+    c.beginPath();
+
+    history.forEach((value, index) => {
+
+        const x = 45 +
+            (index / Math.max(1, history.length - 1))
+            * (w - 65);
+
+        const y = 20 +
+            ((120 - value) / 100) * (h - 65);
+
+        if (index === 0) {
+            c.moveTo(x, y);
+        } else {
+            c.lineTo(x, y);
+        }
+
+    });
+
+    c.stroke();
+
+    c.fillStyle = "white";
+    c.fillText("120 °C", 3, 25);
+    c.fillText("20 °C", 8, h - 40);
+    c.fillText("0", 45, h - 20);
+}
+
+
+// =================================
+// ANIMACIÓN
+// =================================
+
+function animate() {
+
+    if (!running) return;
+
+    const speed = Number(speedSlider.value);
+
+    for (let i = 0; i < speed; i++) {
+        calculate();
+    }
+
+    updateDisplay();
+
+    history.push(currentTemperature);
+
+    if (history.length > 300) {
+        history.shift();
+    }
+
+    drawChart();
+
+    animation = requestAnimationFrame(animate);
+
+}
+
+
+// =================================
+// CONTROL DE TEMPERATURA
+// =================================
+
+slider.addEventListener("input", () => {
+
+    targetTemperature = Number(slider.value);
+
+    document.getElementById("sliderValue")
+        .textContent = targetTemperature + " °C";
+
+    updateDisplay();
+
+});
+
+
+// =================================
+// VELOCIDAD
+// =================================
+
+speedSlider.addEventListener("input", () => {
+
+    document.getElementById("speedValue")
+        .textContent = speedSlider.value;
+
+});
+
+
+// =================================
+// INICIAR
+// =================================
+
+document.getElementById("start")
+.addEventListener("click", () => {
+
+    if (running) return;
+
+    running = true;
+
+    updateDisplay();
+
+    animate();
+
+});
+
+
+// =================================
+// PAUSAR
+// =================================
+
+document.getElementById("pause")
+.addEventListener("click", () => {
+
+    running = false;
+
+    if (animation !== null) {
+        cancelAnimationFrame(animation);
+        animation = null;
+    }
+
+    updateDisplay();
+
+});
+
+
+// =================================
+// REINICIAR
+// =================================
+
+document.getElementById("reset")
+.addEventListener("click", () => {
+
+    running = false;
+
+    if (animation !== null) {
+        cancelAnimationFrame(animation);
+        animation = null;
+    }
+
+    initialize();
+
+    updateDisplay();
+
+});
+
+
+// =================================
+// INICIAR PROGRAMA
+// =================================
+
+initialize();
+
+</script>
+
+</body>
+</html>
